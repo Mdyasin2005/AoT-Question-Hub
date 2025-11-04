@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AOT Question Hub</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- jsPDF CDN (for PDF generation) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <style>
+        /* Using Inter font from Google Fonts */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* --- Cinematic Animations --- */
+        
+        /* General fade-in for page elements */
+        .fade-in {
+            animation: fadeIn 0.8s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Staggered fade-in for list items */
+        .fade-in-item {
+            animation: fadeInItem 0.5s ease-out forwards;
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        @keyframes fadeInItem {
+            from {
+                opacity: 0;
+                transform: scale(0.95) translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        
+        /* --- Button Animations --- */
+        
+        /* MAKAUT Button: Pulse glow */
+        .btn-makaut {
+            animation: pulse-glow 2s infinite ease-in-out;
+            box-shadow: 0 0 10px #f59e0b, 0 0 20px #f59e0b;
+        }
+        @keyframes pulse-glow {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 10px #f59e0b, 0 0 20px #f59e0b;
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 0 20px #f59e0b, 0 0 40px #f59e0b;
+            }
+        }
+
+        /* Theme Button: Spin transition */
+        .btn-theme:hover svg {
+            transform: rotate(180deg);
+            transition: transform 0.5s ease;
+        }
+
+        /* Help Button: Wiggle */
+        .btn-help:hover svg {
+            animation: wiggle 0.5s ease-in-out;
+        }
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(-3deg); }
+            50% { transform: rotate(3deg); }
+        }
+
+        /* Feedback Button: Jello */
+        .btn-feedback:hover svg {
+            animation: jello 0.7s;
+        }
+        @keyframes jello {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(0.9, 1.1); }
+            50% { transform: scale(1.1, 0.9); }
+            75% { transform: scale(0.95, 1.05); }
+        }
+
+        /* Modal Backdrop */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+    
+    <script>
+        // Configuration for Tailwind dark mode
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-500">
+
+    <!-- ===== Modals (Hidden by default) ===== -->
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden modal-backdrop">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-2xl p-6 w-full max-w-md fade-in">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-blue-600 dark:text-blue-400">Help Center</h3>
+                <button onclick="toggleModal('help-modal', false)" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                    <i data-lucide="x-circle"></i>
+                </button>
+            </div>
+            <div class="space-y-4 text-gray-700 dark:text-gray-300">
+                <p><strong>For Students:</strong> Log in to view available question papers from your teachers. Upload your answer script (PDF only) before the deadline. After results are published, you can view your score and grade, and download a PDF copy.</p>
+                <p><strong>For Teachers:</strong> Log in to upload new question papers and set deadlines. You can view submissions and upload the final results as an Excel sheet to publish them to the students.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden modal-backdrop">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-2xl p-6 w-full max-w-md fade-in">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-green-600 dark:text-green-400">Submit Feedback</h3>
+                <button onclick="toggleModal('feedback-modal', false)" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                    <i data-lucide="x-circle"></i>
+                </button>
+            </div>
+            <form id="feedback-form" class="space-y-4">
+                <div>
+                    <label for="feedback-type" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Feedback Type</label>
+                    <select id="feedback-type" class="mt-1 block w-full p-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-md shadow-sm">
+                        <option>Bug Report</option>
+                        <option>Feature Request</option>
+                        <option>General Comment</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="feedback-message" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Message</label>
+                    <textarea id="feedback-message" rows="4" class="mt-1 block w-full p-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-md shadow-sm"></textarea>
+                </div>
+                <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shadow-lg transition duration-300 transform hover:scale-105">
+                    Submit Feedback
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== Main Application ===== -->
+
+    <!-- Floating Action Buttons -->
+    <div class="fixed bottom-6 right-6 z-40 flex flex-col space-y-4">
+        <button onclick="toggleModal('help-modal', true)" class="btn-help bg-blue-600 text-white p-4 rounded-full shadow-lg hover:bg-blue-700 transition duration-300 transform hover:scale-110">
+            <i data-lucide="help-circle"></i>
+        </button>
+        <button onclick="toggleModal('feedback-modal', true)" class="btn-feedback bg-green-600 text-white p-4 rounded-full shadow-lg hover:bg-green-700 transition duration-300 transform hover:scale-110">
+            <i data-lucide="message-square-plus"></i>
+        </button>
+    </div>
+
+    <!-- Login View -->
+    <div id="login-view" class="min-h-screen flex items-center justify-center p-4 fade-in">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-2xl w-full max-w-md text-center">
+            <i data-lucide="graduation-cap" class="w-16 h-16 mx-auto text-blue-600 dark:text-blue-400"></i>
+            <h1 class="text-3xl font-bold mt-4">AOT Question Hub</h1>
+            <p class="text-gray-600 dark:text-gray-400 mt-2">Academy of Technology</p>
+            
+            <form class="mt-8 space-y-4">
+                <div>
+                    <label for="username" class="sr-only">Username</label>
+                    <input type="text" id="username" placeholder="Username (e.g., 'teacher' or 'student')" class="w-full p-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label for="password" class="sr-only">Password</label>
+                    <input type="password" id="password" placeholder="Password" value="dummy" class="w-full p-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div id="login-error" class="text-red-500 text-sm hidden">Invalid username. Please use 'teacher' or 'student'.</div>
+                <div class="flex flex-col sm:flex-row sm:space-x-4 space-y-4 sm:space-y-0">
+                    <button type="button" onclick="login('student')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition duration-300 transform hover:scale-105">
+                        Sign In as Student
+                    </button>
+                    <button type="button" onclick="login('teacher')" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition duration-300 transform hover:scale-105">
+                        Sign In as Teacher
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- App View (Main Dashboard) -->
+    <div id="app-view" class="min-h-screen hidden">
+        <!-- Header -->
+        <header class="bg-white dark:bg-gray-800 shadow-md sticky top-0 z-30">
+            <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="graduation-cap" class="w-8 h-8 text-blue-600 dark:text-blue-400"></i>
+                    <span class="text-xl font-bold">AOT Question Hub</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <a href="https://www.makautexam.net/" target="_blank" class="btn-makaut bg-amber-500 text-white font-semibold py-2 px-4 rounded-full shadow-lg transition duration-300 hidden md:inline-block">
+                        MAKAUT Exam Portal
+                    </a>
+                    <button id="theme-toggle-btn" class="btn-theme p-2 rounded-full text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700">
+                        <i data-lucide="sun" class="block dark:hidden"></i>
+                        <i data-lucide="moon" class="hidden dark:block"></i>
+                    </button>
+                    <button onclick="logout()" class="flex items-center space-x-2 text-red-500 hover:text-red-700 dark:hover:text-red-400 font-medium">
+                        <i data-lucide="log-out" class="w-5 h-5"></i>
+                        <span>Logout</span>
+                    </button>
+                </div>
+            </nav>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="container mx-auto p-6">
+            
+            <!-- Welcome Header -->
+            <div id="welcome-header" class="mb-8 fade-in">
+                <h2 class="text-3xl font-bold">Welcome, <span id="user-name"></span>!</h2>
+                <p class="text-xl text-gray-600 dark:text-gray-400" id="user-role-display"></p>
+            </div>
+            
+        
+            <!-- Teacher Dashboard -->
+            <div id="teacher-dashboard" class="hidden space-y-8">
+                
+                <!-- Section: Upload New Question -->
+                <section class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-xl fade-in" style="animation-delay: 100ms;">
+                    <h3 class="text-2xl font-semibold mb-4 text-indigo-600 dark:text-indigo-400 flex items-center">
+                        <i data-lucide="upload-cloud" class="mr-2"></i>
+                        Upload New Question Paper
+                    </h3>
+                    <form id="upload-question-form" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="md:col-span-1">
+                            <label for="q-title" class="block text-sm font-medium">Title / Subject</label>
+                            <input type="text" id="q-title" placeholder="e.g., CA-2, ES-101" class="mt-1 w-full p-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700" required>
+                        </div>
+                        <div class="md:col-span-1">
+                            <label for="q-deadline" class="block text-sm font-medium">Deadline</label>
+                            <input type="datetime-local" id="q-deadline" class="mt-1 w-full p-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700" required>
+                        </div>
+                        <div class="md:col-span-1">
+                            <label for="q-file" class="block text-sm font-medium">Question File (PDF)</label>
+                            <input type="file" id="q-file" accept=".pdf" class="mt-1 w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-900 dark:file:text-indigo-300 hover:file:bg-indigo-100 dark:hover:file:bg-indigo-800">
+                        </div>
+                        <div class="md:col-span-3 text-right">
+                            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition duration-300 transform hover:scale-105">
+                                Upload Paper
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Section: Manage Questions & Submissions -->
+                <section class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-xl fade-in" style="animation-delay: 200ms;">
+                    <h3 class="text-2xl font-semibold mb-4 text-green-600 dark:text-green-400 flex items-center">
+                        <i data-lucide="file-check" class="mr-2"></i>
+                        Manage Papers & Submissions
+                    </h3>
+                    <div id="teacher-question-list" class="space-y-4">
+                        <!-- JS will populate this -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- Student Dashboard -->
+            <div id="student-dashboard" class="hidden space-y-8">
+                
+                <!-- Section: Available Question Papers -->
+                <section class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-xl fade-in" style="animation-delay: 100ms;">
+                    <h3 class="text-2xl font-semibold mb-4 text-blue-600 dark:text-blue-400 flex items-center">
+                        <i data-lucide="file-text" class="mr-2"></i>
+                        Available Question Papers
+                    </h3>
+                    <div id="student-question-list" class="space-y-4">
+                        <!-- JS will populate this -->
+                    </div>
+                </section>
+
+                <!-- Section: My Results -->
+                <section class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-xl fade-in" style="animation-delay: 200ms;">
+                    <h3 class="text-2xl font-semibold mb-4 text-teal-600 dark:text-teal-400 flex items-center">
+                        <i data-lucide="award" class="mr-2"></i>
+                        My Results
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                            <thead class="bg-gray-50 dark:bg-gray-700">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Subject</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Score</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Suggested Grade</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="student-result-list" class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                                <!-- JS will populate this -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="text-center py-8 mt-12 border-t border-gray-200 dark:border-gray-700">
+            <p class="text-gray-500 dark:text-gray-400">Signature: Created by <span class="font-bold text-gray-700 dark:text-gray-300">Team ALPHA UNIT</span></p>
+            <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Academy of Technology | MAKAUT</p>
+        </footer>
+    </div>
+
+    <script>
+        // --- Lucide Icons Initialization ---
+        lucide.createIcons();
+
+        // --- App State (Mock Database) ---
+        let currentUser = null;
+        let mockQuestions = [
+            { id: 1, title: "Data Structures (CA-2)", deadline: "2025-11-10T17:00", file: "DS_CA2.pdf", submissions: 2, resultsUploaded: true },
+            { id: 2, title: "Database Management (ES-301)", deadline: "2025-11-12T23:59", file: "DBMS_ES301.pdf", submissions: 0, resultsUploaded: false }
+        ];
+        let mockResults = [
+            { id: 1, questionId: 1, student: "student", subject: "Data Structures (CA-2)", score: 85 }
+        ];
+
+        // --- DOM Elements ---
+        const loginView = document.getElementById('login-view');
+        const appView = document.getElementById('app-view');
+        const loginError = document.getElementById('login-error');
+        const teacherDashboard = document.getElementById('teacher-dashboard');
+        const studentDashboard = document.getElementById('student-dashboard');
+        const userName = document.getElementById('user-name');
+        const userRoleDisplay = document.getElementById('user-role-display');
+        const themeToggleBtn = document.getElementById('theme-toggle-btn');
+        const feedbackForm = document.getElementById('feedback-form');
+        const uploadQuestionForm = document.getElementById('upload-question-form');
+
+        // --- Authentication ---
+        function login(role) {
+            const username = document.getElementById('username').value;
+            if (username.toLowerCase() === 'teacher' || username.toLowerCase() === 'student') {
+                currentUser = {
+                    name: username.charAt(0).toUpperCase() + username.slice(1),
+                    role: username.toLowerCase()
+                };
+                loginError.classList.add('hidden');
+                loginView.classList.add('hidden');
+                appView.classList.remove('hidden');
+                updateDashboard();
+            } else {
+                loginError.classList.remove('hidden');
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            loginView.classList.remove('hidden');
+            appView.classList.add('hidden');
+            teacherDashboard.classList.add('hidden');
+            studentDashboard.classList.add('hidden');
+            document.getElementById('username').value = '';
+        }
+
+        // --- Dashboard & Rendering ---
+        function updateDashboard() {
+            if (!currentUser) return;
+            
+            userName.textContent = currentUser.name;
+            if (currentUser.role === 'teacher') {
+                userRoleDisplay.textContent = "Teacher's Dashboard";
+                teacherDashboard.classList.remove('hidden');
+                studentDashboard.classList.add('hidden');
+                renderTeacherQuestions();
+            } else {
+                userRoleDisplay.textContent = "Student's Dashboard";
+                studentDashboard.classList.remove('hidden');
+                teacherDashboard.classList.add('hidden');
+                renderStudentQuestions();
+                renderStudentResults();
+            }
+            // Re-initialize icons after dynamic content changes
+            lucide.createIcons();
+        }
+
+        function renderTeacherQuestions() {
+            const list = document.getElementById('teacher-question-list');
+            list.innerHTML = ''; // Clear list
+            if (mockQuestions.length === 0) {
+                list.innerHTML = `<p class="text-gray-500 italic">No question papers uploaded yet.</p>`;
+                return;
+            }
+
+            mockQuestions.forEach((q, index) => {
+                const item = document.createElement('div');
+                item.className = 'p-4 border dark:border-gray-700 rounded-lg flex flex-col md:flex-row justify-between items-start md:items-center space-y-4 md:space-y-0 fade-in-item';
+                item.style.animationDelay = `${index * 100}ms`;
+                item.innerHTML = `
+                    <div>
+                        <h4 class="font-semibold text-lg">${q.title}</h4>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">Deadline: <span class="font-medium text-red-500">${new Date(q.deadline).toLocaleString()}</span></p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">File: <span class="font-medium">${q.file}</span></p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <span class="text-sm font-medium px-3 py-1 rounded-full ${q.submissions > 0 ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">
+                            ${q.submissions} Submissions
+                        </span>
+                        ${q.resultsUploaded 
+                            ? `<span class="flex items-center text-green-600 dark:text-green-400 text-sm font-medium"><i data-lucide="check-circle" class="w-4 h-4 mr-1"></i>Results Uploaded</span>`
+                            : `<div class="flex items-center space-x-2">
+                                  <label for="result-upload-${q.id}" class="text-xs cursor-pointer bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300 font-semibold py-1 px-3 rounded-full hover:bg-green-200 dark:hover:bg-green-800">Upload Results (Excel)</label>
+                                  <input type="file" id="result-upload-${q.id}" class="hidden" accept=".xlsx, .xls" onchange="handleResultUpload(${q.id}, this)">
+                               </div>`
+                        }
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        function renderStudentQuestions() {
+            const list = document.getElementById('student-question-list');
+            list.innerHTML = ''; // Clear list
+            if (mockQuestions.length === 0) {
+                list.innerHTML = `<p class="text-gray-500 italic">No question papers available right now.</p>`;
+                return;
+            }
+
+            mockQuestions.forEach((q, index) => {
+                const isOverdue = new Date() > new Date(q.deadline);
+                const item = document.createElement('div');
+                item.className = `p-4 border dark:border-gray-700 rounded-lg flex flex-col md:flex-row justify-between items-start md:items-center space-y-4 md:space-y-0 fade-in-item ${isOverdue ? 'opacity-60' : ''}`;
+                item.style.animationDelay = `${index * 100}ms`;
+                item.innerHTML = `
+                    <div>
+                        <h4 class="font-semibold text-lg">${q.title}</h4>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">Deadline: <span class="font-medium ${isOverdue ? 'text-gray-500' : 'text-red-500'}">${new Date(q.deadline).toLocaleString()} ${isOverdue ? '(Overdue)' : ''}</span></p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <button class="flex items-center space-x-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-semibold py-2 px-4 rounded-lg transition duration-300">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>${q.file}</span>
+                        </button>
+                        ${isOverdue
+                            ? `<button class="bg-gray-400 text-white font-bold py-2 px-4 rounded-lg cursor-not-allowed" disabled>Deadline Passed</button>`
+                            : `<label for="submit-file-${q.id}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-lg transition duration-300 transform hover:scale-105 cursor-pointer">
+                                  <input type="file" id="submit-file-${q.id}" class="hidden" accept=".pdf" onchange="handleStudentSubmission(${q.id}, this)">
+                                  Upload Answer
+                               </label>`
+                        }
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+        
+        function renderStudentResults() {
+            const list = document.getElementById('student-result-list');
+            list.innerHTML = ''; // Clear list
+            const myResults = mockResults.filter(r => r.student === 'student');
+
+            if (myResults.length === 0) {
+                list.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500 italic">No results have been published yet.</td></tr>`;
+                return;
+            }
+
+            myResults.forEach((r, index) => {
+                const grade = getSuggestedGrade(r.score);
+                const item = document.createElement('tr');
+                item.className = 'fade-in-item';
+                item.style.animationDelay = `${index * 100}ms`;
+                item.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">${r.subject}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-blue-600 dark:text-blue-400">${r.score} / 100</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold ${grade.color}">${grade.letter}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <button onclick="downloadResultPDF(${r.id})" class="flex items-center space-x-2 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 font-medium">
+                            <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                            <span>Download PDF</span>
+                        </button>
+                    </td>
+                `;
+                list.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        // --- Event Handlers ---
+
+        // Teacher: Upload new question
+        uploadQuestionForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = document.getElementById('q-title').value;
+            const deadline = document.getElementById('q-deadline').value;
+            const file = document.getElementById('q-file').files[0];
+
+            if (!title || !deadline || !file) {
+                alert("Please fill in all fields and select a file.");
+                return;
+            }
+            
+            // This is a MOCK upload. In a real app, you'd send this to Firebase Storage.
+            const newQuestion = {
+                id: mockQuestions.length + 1,
+                title: title,
+                deadline: deadline,
+                file: file.name,
+                submissions: 0,
+                resultsUploaded: false
+            };
+            mockQuestions.unshift(newQuestion); // Add to beginning of array
+            renderTeacherQuestions();
+            
+            // Clear form
+            uploadQuestionForm.reset();
+        });
+        
+        // Teacher: Handle MOCK result upload
+        function handleResultUpload(questionId, input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            // MOCK: In a real app, you'd parse this Excel file (with SheetJS)
+            // and update the results database.
+            // Here, we'll just mark the question as "results uploaded".
+            const q = mockQuestions.find(q => q.id === questionId);
+            if (q) {
+                q.resultsUploaded = true;
+                // Add a dummy result for the student to see
+                if (!mockResults.find(r => r.questionId === q.id)) {
+                    mockResults.push({
+                        id: mockResults.length + 1,
+                        questionId: q.id,
+                        student: "student",
+                        subject: q.title,
+                        score: Math.floor(Math.random() * 50) + 50 // Random score
+                    });
+                }
+                renderTeacherQuestions();
+            }
+        }
+
+        // Student: Handle MOCK answer submission
+        function handleStudentSubmission(questionId, input) {
+            const file = input.files[0];
+            if (!file) return;
+            
+            // MOCK: In a real app, this file would be uploaded to Firebase Storage
+            // and linked to the user and question in Firestore.
+            const q = mockQuestions.find(q => q.id === questionId);
+            q.submissions += 1; // Increment submission count (for teacher view)
+            
+            // Give user feedback
+            input.parentElement.innerHTML = `<span class="flex items-center text-green-600 dark:text-green-400 font-semibold py-2 px-4"><i data-lucide="check-circle" class="w-5 h-5 mr-2"></i>Submitted!</span>`;
+            lucide.createIcons();
+
+            // This is a bit of a hack to refresh the teacher's dashboard
+            // if they are logged in.
+            if (currentUser.role === 'teacher') {
+                renderTeacherQuestions();
+            }
+        }
+
+        // Student: Download Result PDF
+        function downloadResultPDF(resultId) {
+            const result = mockResults.find(r => r.id === resultId);
+            if (!result) return;
+            
+            const grade = getSuggestedGrade(result.score);
+            
+            // Use jsPDF
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            // Set up document
+            doc.setFontSize(22);
+            doc.setFont("helvetica", "bold");
+            doc.text("AOT Result Card", 105, 20, { align: "center" });
+            
+            doc.setFontSize(12);
+            doc.setFont("helvetica", "normal");
+            doc.text("Academy of Technology", 105, 30, { align: "center" });
+
+            doc.setLineWidth(0.5);
+            doc.line(20, 40, 190, 40);
+
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("Student:", 20, 50);
+            doc.setFont("helvetica", "normal");
+            doc.text("Student User", 50, 50); // Hardcoded username
+
+            doc.setFont("helvetica", "bold");
+            doc.text("Subject:", 20, 60);
+            doc.setFont("helvetica", "normal");
+            doc.text(result.subject, 50, 60);
+
+            doc.setLineWidth(0.2);
+            doc.line(20, 70, 190, 70);
+
+            doc.setFontSize(18);
+            doc.setFont("helvetica", "bold");
+            doc.text("Score:", 80, 85);
+            doc.setFontSize(24);
+            doc.text(`${result.score} / 100`, 120, 85);
+
+            doc.setFontSize(18);
+            doc.setFont("helvetica", "bold");
+            doc.text("Grade:", 80, 95);
+            doc.setFontSize(24);
+            doc.setTextColor(grade.hex);
+            doc.text(grade.letter, 120, 95);
+
+            doc.setTextColor(0, 0, 0); // Reset color
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "italic");
+            doc.text("This is an auto-generated result. Signature: Team ALPHA UNIT", 105, 120, { align: "center" });
+
+            doc.save(`Result_${result.subject.replace(" ", "_")}.pdf`);
+        }
+
+        // --- Helper Functions ---
+        function getSuggestedGrade(score) {
+            if (score >= 90) return { letter: 'O (Outstanding)', color: 'text-green-500', hex: '#22c55e' };
+            if (score >= 80) return { letter: 'E (Excellent)', color: 'text-green-600', hex: '#16a34a' };
+            if (score >= 70) return { letter: 'A (Very Good)', color: 'text-blue-600', hex: '#2563eb' };
+            if (score >= 60) return { letter: 'B (Good)', color: 'text-cyan-600', hex: '#0891b2' };
+            if (score >= 50) return { letter: 'C (Average)', color: 'text-yellow-600', hex: '#ca8a04' };
+            if (score >= 40) return { letter: 'D (Pass)', color: 'text-amber-600', hex: '#d97706' };
+            return { letter: 'F (Fail)', color: 'text-red-600', hex: '#dc2626' };
+        }
+
+        function toggleModal(modalId, show) {
+            const modal = document.getElementById(modalId);
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+        
+        feedbackForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            // MOCK: In a real app, this data would be sent to a database.
+            toggleModal('feedback-modal', false);
+            alert("Thank you for your feedback!"); // Using alert just for this demo.
+            feedbackForm.reset();
+        });
+        
+        // --- Theme Toggler ---
+        themeToggleBtn.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+            }
+        });
+
+        // Apply saved theme on load
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+
+    </script>
+</body>
+</html>
